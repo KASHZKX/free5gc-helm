@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-edge
+  namespace: free5gc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-edge
+  template:
+    metadata:
+      labels:
+        app: nginx-edge
+      annotations:
+        k8s.v1.cni.cncf.io/networks: |
+          [
+            {
+              "name": "n6network-free5gc-helm-free5gc-upf",
+              "ips": [ "10.0.2.170/24" ],
+              "gateway": [ "10.0.2.2" ]
+            }
+          ]
+    spec:
+      # nodeSelector:
+      #   role: edge
+      containers:
+      - name: nginx
+        image: nginx:stable
+        ports:
+        - containerPort: 80
