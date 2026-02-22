@@ -16,7 +16,7 @@
 
 global:
   name: free5gc
-  userPlaneArchitecture: ulcl  # possible values are "single" and "ulcl"
+  userPlaneArchitecture: single  # possible values are "single" and "ulcl"
   nrf:
     service:
       name: nrf-nnrf
@@ -44,7 +44,7 @@ global:
     enabled: true
     name: n2network
     type: ipvlan
-    masterIf: eth0
+    masterIf: enp0s8
     subnetIP: 10.100.50.248
     cidr: 29
     gatewayIP: 10.100.50.254
@@ -53,7 +53,7 @@ global:
     enabled: true
     name: n3network
     type: ipvlan
-    masterIf: eth0
+    masterIf: enp0s8
     subnetIP: 10.100.50.232
     cidr: 29
     gatewayIP: 10.100.50.238
@@ -62,7 +62,7 @@ global:
     enabled: true
     name: n4network
     type: ipvlan
-    masterIf: eth0
+    masterIf: enp0s8
     subnetIP: 10.100.50.240
     cidr: 29
     gatewayIP: 10.100.50.246
@@ -71,16 +71,16 @@ global:
     enabled: true
     name: n6network
     type: ipvlan
-    masterIf: eth1
-    subnetIP: 10.100.100.0
+    masterIf: enp0s3
+    subnetIP: 10.0.2.0
     cidr: 24
-    gatewayIP: 10.100.100.1
-    excludeIP: 10.100.100.254
+    gatewayIP: 10.0.2.2
+    excludeIP: 10.0.2.15
   n9network:
     enabled: true
     name: n9network
     type: ipvlan
-    masterIf: eth0
+    masterIf: enp0s8
     subnetIP: 10.100.50.224
     cidr: 29
     gatewayIP: 10.100.50.230
@@ -109,6 +109,56 @@ free5gc-nrf:
   db:
     enabled: false
 
+free5gc-amf:
+  amf:
+    nodeSelector:
+      role: core
+
+free5gc-ausf:
+  ausf:
+    nodeSelector:
+      role: core
+
+free5gc-chf:
+  chf:
+    nodeSelector:
+      role: core
+
+free5gc-nef:
+  nef:
+    nodeSelector:
+      role: core
+
+free5gc-nssf:
+  nssf:
+    nodeSelector:
+      role: core
+
+free5gc-pcf:
+  pcf:
+    nodeSelector:
+      role: core
+
+free5gc-udm:
+  udm:
+    nodeSelector:
+      role: core
+
+free5gc-udr:
+  udr:
+    nodeSelector:
+      role: core
+
+free5gc-webui:
+  webui:
+    nodeSelector:
+      role: core
+
+free5gc-dbpython:
+  dbpython:
+    nodeSelector:
+      role: core
+
 # This section can be used to override the default values in the MongoDB chart
 mongodb:
   fullnameOverride: "mongodb"
@@ -118,8 +168,74 @@ mongodb:
   persistence:
     size: 6Gi
     mountPath: /bitnami/mongodb/data/db/
+    storageClass: microk8s-hostpath
   service:
     name: mongodb
     type: ClusterIP
     port: 27017
     nodePort: "30017"
+
+
+free5gc-upf:
+  upf:
+    n6if:
+      ipAddress: 10.0.2.101
+    nodeSelector:
+      role: edge
+    configuration:
+      dnnList:
+        - dnn: internet
+          cidr: 10.1.0.0/16
+          natifname: n6
+
+# [Kash] single mode smf configuration
+free5gc-smf:
+  smf:
+    configuration:
+      configuration: |-
+        smfName: SMF
+        snssaiInfos:
+          - sNssai:
+              sst: 1
+              sd: 010203
+            dnnInfos:
+              - dnn: internet
+                dns:
+                  ipv4: 8.8.8.8
+                  ipv6: 2001:4860:4860::8888
+        plmnList:
+          - mcc: 208
+            mnc: 93
+        userplaneInformation:
+          upNodes:
+            gNB1:
+              type: AN
+            UPF:
+              type: UPF
+              nodeID: 10.100.50.241
+              sNssaiUpfInfos:
+                - sNssai:
+                    sst: 1
+                    sd: 010203
+                  dnnUpfInfoList:
+                    - dnn: internet
+                      pools:
+                        - cidr: 10.1.0.0/16
+              interfaces:
+                - interfaceType: N3
+                  endpoints:
+                    - 10.100.50.233
+                  networkInstances:
+                    - internet
+          links:
+            - A: gNB1
+              B: UPF
+        locality: area1
+        t3591:
+          enable: true
+          expireTime: 16s
+          maxRetryTimes: 3
+        t3592:
+          enable: true
+          expireTime: 16s
+          maxRetryTimes: 3
