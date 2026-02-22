@@ -16,7 +16,7 @@
 
 global:
   name: free5gc
-  userPlaneArchitecture: single  # possible values are "single" and "ulcl"
+  userPlaneArchitecture: ulcl  # possible values are "single" and "ulcl"
   nrf:
     service:
       name: nrf-nnrf
@@ -177,20 +177,37 @@ mongodb:
 
 
 free5gc-upf:
-  upf:
+  upfb:
+    name: iupf
     n6if:
       ipAddress: 10.0.2.101
     nodeSelector:
       role: edge
     configuration:
-      dnnList:
-        - dnn: internet
-          cidr: 10.1.0.0/16
-          natifname: n6
+      dnnList: # The DNN list supported by UPF
+        - dnn: internet # Data Network Name
+          cidr: 10.1.0.0/16 
 
-# [Kash] single mode smf configuration
+  upf1:
+    name: psaupf
+    n6if:
+      ipAddress: 10.0.2.102
+    nodeSelector:
+      role: core
+    configuration:
+      dnnList: # The DNN list supported by UPF
+        - dnn: internet # Data Network Name
+          cidr: 10.1.0.0/16 
+          natifname: n6  # Specify N6 interface as NAT outlet to Internet
+
+  upf2:
+    name: upf2
+    replicaCount: 0
+
 free5gc-smf:
   smf:
+    nodeSelector:
+      role: core
     configuration:
       configuration: |-
         smfName: SMF
@@ -198,21 +215,47 @@ free5gc-smf:
           - sNssai:
               sst: 1
               sd: 010203
-            dnnInfos:
+            dnnInfos: # DNN information list
               - dnn: internet
-                dns:
+                dnaiList:
+                  - mec
+                dns: # the IP address of DNS
                   ipv4: 8.8.8.8
                   ipv6: 2001:4860:4860::8888
-        plmnList:
-          - mcc: 208
-            mnc: 93
-        userplaneInformation:
-          upNodes:
-            gNB1:
-              type: AN
-            UPF:
+        plmnList: # the list of PLMN IDs that this SMF belongs to (optional, remove this key when unnecessary)
+          - mcc: 208 # Mobile Country Code (3 digits string, digit: 0~9)
+            mnc: 93 # Mobile Network Code (2 or 3 digits string, digit: 0~9)
+        userplaneInformation: # list of userplane information
+          upNodes: # information of userplane node (AN or UPF)
+            gNB1: # the name of the node
+              type: AN # the type of the node (AN or UPF)
+
+            I-UPF:
               type: UPF
-              nodeID: 10.100.50.241
+              nodeID: 10.100.50.241 # PFCP address
+              sNssaiUpfInfos:
+                - sNssai:
+                    sst: 1
+                    sd: 010203
+                  dnnUpfInfoList:
+                    - dnn: internet
+                      dnaiList:
+                        - mec
+              interfaces:
+                - interfaceType: N3
+                  endpoints:
+                    - 10.100.50.233
+                  networkInstances: 
+                    - internet
+                - interfaceType: N9
+                  endpoints:
+                    - 10.100.50.225
+                  networkInstances: 
+                    - internet
+
+            PSA-UPF:
+              type: UPF
+              nodeID: 10.100.50.242 # PFCP address
               sNssaiUpfInfos:
                 - sNssai:
                     sst: 1
@@ -220,22 +263,42 @@ free5gc-smf:
                   dnnUpfInfoList:
                     - dnn: internet
                       pools:
-                        - cidr: 10.1.0.0/16
+                      - cidr: 10.1.0.0/16
               interfaces:
-                - interfaceType: N3
+                - interfaceType: N9
                   endpoints:
-                    - 10.100.50.233
-                  networkInstances:
+                    - 10.100.50.226 # AnchorUPF1 N9 address
+                  networkInstances: 
                     - internet
           links:
             - A: gNB1
-              B: UPF
-        locality: area1
+              B: I-UPF
+            - A: I-UPF
+              B: PSA-UPF
+
+        locality: area1 # Name of the location where a set of AMF, SMF and UPFs are located
         t3591:
-          enable: true
-          expireTime: 16s
-          maxRetryTimes: 3
+          enable: true # true or false
+          expireTime: 16s # default is 6 seconds
+          maxRetryTimes: 3 # the max number of retransmission
+        # retransmission timer for pdu session release command
         t3592:
-          enable: true
-          expireTime: 16s
-          maxRetryTimes: 3
+          enable: true # true or false
+          expireTime: 16s # default is 6 seconds
+          maxRetryTimes: 3 # the max number of retransmission
+        ulcl: true
+
+      ueRoutingInfo: |-
+        UE1: # Group Name
+          members:
+          - imsi-208930000000001 # Subscription Permanent Identifier of the UE
+          topology: # Network topology for this group (Uplink: A->B, Downlink: B->A)
+            - A: gNB1
+              B: I-UPF
+            - A: I-UPF
+              B: PSA-UPF
+          specificPath:
+            - dest: 10.0.2.170/32
+              path: [I-UPF]
+            - dest: 0.0.0.0/0
+              path: [I-UPF, PSA-UPF]
