@@ -30,7 +30,7 @@ global:
       ipAddress: 10.100.50.249
     service:
       ngap:
-        enabled: false
+        enabled: true
         name: amf-n2
         port: 38412
         nodeport: 31412
@@ -54,10 +54,10 @@ global:
     name: n3network
     type: ipvlan
     masterIf: enp0s8
-    subnetIP: 10.100.50.232
+    subnetIP: 192.168.56.232
     cidr: 29
-    gatewayIP: 10.100.50.238
-    excludeIP: 10.100.50.238
+    gatewayIP:
+    excludeIP:
   n4network:
     enabled: true
     name: n4network
@@ -173,6 +173,8 @@ mongodb:
 free5gc-upf:
   upf:
     name: upf
+    n3if:  # GTP-U
+      ipAddress: 192.168.56.233
     n6if:
       ipAddress: 10.0.2.101
     nodeSelector:
@@ -199,7 +201,7 @@ free5gc-upf:
 
     # network paramters
     n3if:  # GTP-U
-      ipAddress: 10.100.50.234
+      ipAddress: 192.168.56.234
     n4if:  # PFCP
       ipAddress: 10.100.50.242
     n6if:  # DN
@@ -402,7 +404,7 @@ free5gc-smf:
               interfaces:
                 - interfaceType: N3
                   endpoints:
-                    - 10.100.50.233
+                    - 192.168.56.233
                   networkInstances: 
                     - internet
 
@@ -420,7 +422,7 @@ free5gc-smf:
               interfaces:
                 - interfaceType: N3
                   endpoints:
-                    - 10.100.50.234  #[Kash] PSA-UPF2 N3 address
+                    - 192.168.56.234  #[Kash] PSA-UPF2 N3 address
                   networkInstances: 
                     - internet2
           links:
