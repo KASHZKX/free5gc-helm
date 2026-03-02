@@ -16,7 +16,7 @@
 
 global:
   name: free5gc
-  userPlaneArchitecture: ulcl  # possible values are "single" and "ulcl"
+  userPlaneArchitecture: single  # possible values are "single" and "ulcl"
   nrf:
     service:
       name: nrf-nnrf
@@ -109,11 +109,6 @@ free5gc-nrf:
   db:
     enabled: false
 
-free5gc-amf:
-  amf:
-    nodeSelector:
-      role: core
-
 free5gc-ausf:
   ausf:
     nodeSelector:
@@ -175,10 +170,9 @@ mongodb:
     port: 27017
     nodePort: "30017"
 
-
 free5gc-upf:
-  upfb:
-    name: iupf
+  upf:
+    name: upf
     n6if:
       ipAddress: 10.0.2.101
     nodeSelector:
@@ -186,23 +180,177 @@ free5gc-upf:
     configuration:
       dnnList: # The DNN list supported by UPF
         - dnn: internet # Data Network Name
-          cidr: 10.1.0.0/16 
+          cidr: 10.1.1.0/24 
+    
+  upfa:
+    name: upfa
+    replicaCount: 1
+    image:
+      name: free5gc/upf
+      tag: v3.4.5
+      pullPolicy: Always
+    configmap:
+      wrapperAdditionalCommands: ""
+      # wrapperAdditionalCommands: |
+      #   echo "123" > /tmp/123
+    volume:
+      mount: /free5gc/config/
+      tlsmount: /free5gc/config/TLS
 
-  upf1:
-    name: psaupf
-    n6if:
+    # network paramters
+    n3if:  # GTP-U
+      ipAddress: 10.100.50.234
+    n4if:  # PFCP
+      ipAddress: 10.100.50.242
+    n6if:  # DN
       ipAddress: 10.0.2.102
+    podAnnotations: {}
+      # additional annotations
+    imagePullSecrets: []
+    podSecurityContext: {}
+    securityContext:
+      capabilities:
+        add: ["NET_ADMIN"]
+    resources:
+      requests:
+        cpu: 500m
+        memory: 512Mi
+    readinessProbe:
+      initialDelaySeconds: 0
+      periodSeconds: 1
+      timeoutSeconds: 1
+      failureThreshold:  40
+      successThreshold: 1
+    livenessProbe:
+      initialDelaySeconds: 120
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 3
+      successThreshold: 1
+    nodeSelector:
+      role: edge
+    tolerations: []
+    affinity: {}
+    autoscaling:
+      enabled: false
+      minReplicas: 1
+      maxReplicas: 100
+      targetCPUUtilizationPercentage: 80
+      # targetMemoryUtilizationPercentage: 80
+    configuration:
+      dnnList: # The DNN list supported by UPF
+        - dnn: internet2 # Data Network Name
+          cidr: 10.1.2.0/24 # Classless Inter-Domain Routing for assigned IPv4 pool of UE
+      logger: # log output setting
+        enable: true # true or false
+        level: info # how detailed to output, value: trace, debug, info, warn, error, fatal, panic
+        reportCaller: false # enable the caller report or not, value: true or false
+
+free5gc-amf:
+  amf:
     nodeSelector:
       role: core
     configuration:
-      dnnList: # The DNN list supported by UPF
-        - dnn: internet # Data Network Name
-          cidr: 10.1.0.0/16 
-          natifname: n6  # Specify N6 interface as NAT outlet to Internet
-
-  upf2:
-    name: upf2
-    replicaCount: 0
+      configuration: |-
+        amfName: AMF
+        serviceNameList:
+          - namf-comm
+          - namf-evts
+          - namf-mt
+          - namf-loc
+          - namf-oam
+        servedGuamiList:
+          - plmnId:
+              mcc: 208
+              mnc: 93
+            amfId: cafe00
+        supportTaiList:
+          - plmnId:
+              mcc: 208
+              mnc: 93
+            tac: 000001
+        plmnSupportList:
+          - plmnId:
+              mcc: 208
+              mnc: 93
+            snssaiList:
+              - sst: 1
+                sd: 010203
+              - sst: 1
+                sd: 112233
+        supportDnnList:
+          - internet
+          - internet2
+        security:
+          integrityOrder:
+            - NIA2
+          cipheringOrder:
+            - NEA0
+        networkName:
+          full: free5GC
+          short: free
+        ngapIE: # Optional NGAP IEs
+          mobilityRestrictionList: # Mobility Restriction List IE, refer to TS 38.413
+            enable: true # append this IE in related message or not
+          maskedIMEISV: # Masked IMEISV IE, refer to TS 38.413
+            enable: true # append this IE in related message or not
+          redirectionVoiceFallback: # Redirection Voice Fallback IE, refer to TS 38.413
+            enable: false # append this IE in related message or not
+        nasIE: # Optional NAS IEs
+          networkFeatureSupport5GS: # 5gs Network Feature Support IE, refer to TS 24.501
+            enable: true # append this IE in Registration accept or not
+            length: 1 # IE content length (uinteger, range: 1~3)
+            imsVoPS: 0 # IMS voice over PS session indicator (uinteger, range: 0~1)
+            emc: 0 # Emergency service support indicator for 3GPP access (uinteger, range: 0~3)
+            emf: 0 # Emergency service fallback indicator for 3GPP access (uinteger, range: 0~3)
+            iwkN26: 0 # Interworking without N26 interface indicator (uinteger, range: 0~1)
+            mpsi: 0 # MPS indicator (uinteger, range: 0~1)
+            emcN3: 0 # Emergency service support indicator for Non-3GPP access (uinteger, range: 0~1)
+            mcsi: 0 # MCS indicator (uinteger, range: 0~1)
+        t3502Value: 720
+        t3512Value: 3600
+        non3gppDeregTimerValue: 3240
+        # retransmission timer for paging message
+        t3513:
+          enable: true     # true or false
+          expireTime: 6s   # default is 6 seconds
+          maxRetryTimes: 4 # the max number of retransmission
+        # retransmission timer for NAS Registration Accept message
+        t3522:
+          enable: true     # true or false
+          expireTime: 6s   # default is 6 seconds
+          maxRetryTimes: 4 # the max number of retransmission
+        # retransmission timer for NAS Registration Accept message
+        t3550:
+          enable: true     # true or false
+          expireTime: 6s   # default is 6 seconds
+          maxRetryTimes: 4 # the max number of retransmission
+        # retransmission timer for NAS Configuration Update Command message
+        t3555:
+          enable: true     # true or false
+          expireTime: 6s   # default is 6 seconds
+          maxRetryTimes: 4 # the max number of retransmission
+        # retransmission timer for NAS Authentication Request/Security Mode Command message
+        t3560:
+          enable: true     # true or false
+          expireTime: 6s   # default is 6 seconds
+          maxRetryTimes: 4 # the max number of retransmission
+        # retransmission timer for NAS Notification message
+        t3565:
+          enable: true     # true or false
+          expireTime: 6s   # default is 6 seconds
+          maxRetryTimes: 4 # the max number of retransmission
+        t3570:
+          enable: true     # true or false
+          expireTime: 6s   # default is 6 seconds
+          maxRetryTimes: 4 # the max number of retransmission
+        locality: area1 # Name of the location where a set of AMF, SMF, PCF and UPFs are located
+        sctp: # set the sctp server setting <optinal>, once this field is set, please also add maxInputStream, maxOsStream, maxAttempts, maxInitTimeOut
+          numOstreams: 3 # the maximum out streams of each sctp connection
+          maxInstreams: 5 # the maximum in streams of each sctp connection
+          maxAttempts: 2 # the maximum attempts of each sctp connection
+          maxInitTimeout: 2 # the maximum init timeout of each sctp connection
+        defaultUECtxReq: false # the default value of UE Context Request to decide when triggering Initial Context Setup procedure
 
 free5gc-smf:
   smf:
@@ -222,6 +370,16 @@ free5gc-smf:
                 dns: # the IP address of DNS
                   ipv4: 8.8.8.8
                   ipv6: 2001:4860:4860::8888
+          - sNssai:
+              sst: 1
+              sd: 112233
+            dnnInfos: # DNN information list
+              - dnn: internet2
+                dnaiList:
+                  - mec2
+                dns: # the IP address of DNS
+                  ipv4: 8.8.8.8
+                  ipv6: 2001:4860:4860::8888
         plmnList: # the list of PLMN IDs that this SMF belongs to (optional, remove this key when unnecessary)
           - mcc: 208 # Mobile Country Code (3 digits string, digit: 0~9)
             mnc: 93 # Mobile Network Code (2 or 3 digits string, digit: 0~9)
@@ -230,7 +388,7 @@ free5gc-smf:
             gNB1: # the name of the node
               type: AN # the type of the node (AN or UPF)
 
-            I-UPF:
+            PSA-UPF1:
               type: UPF
               nodeID: 10.100.50.241 # PFCP address
               sNssaiUpfInfos:
@@ -239,42 +397,37 @@ free5gc-smf:
                     sd: 010203
                   dnnUpfInfoList:
                     - dnn: internet
-                      dnaiList:
-                        - mec
+                      pools:
+                      - cidr: 10.1.1.0/24
               interfaces:
                 - interfaceType: N3
                   endpoints:
                     - 10.100.50.233
                   networkInstances: 
                     - internet
-                - interfaceType: N9
-                  endpoints:
-                    - 10.100.50.225
-                  networkInstances: 
-                    - internet
 
-            PSA-UPF:
+            PSA-UPF2:
               type: UPF
               nodeID: 10.100.50.242 # PFCP address
               sNssaiUpfInfos:
                 - sNssai:
                     sst: 1
-                    sd: 010203
+                    sd: 112233
                   dnnUpfInfoList:
-                    - dnn: internet
+                    - dnn: internet2
                       pools:
-                      - cidr: 10.1.0.0/16
+                      - cidr: 10.1.2.0/24
               interfaces:
-                - interfaceType: N9
+                - interfaceType: N3
                   endpoints:
-                    - 10.100.50.226 # AnchorUPF1 N9 address
+                    - 10.100.50.234  #[Kash] PSA-UPF2 N3 address
                   networkInstances: 
-                    - internet
+                    - internet2
           links:
             - A: gNB1
-              B: I-UPF
-            - A: I-UPF
-              B: PSA-UPF
+              B: PSA-UPF1
+            - A: gNB1
+              B: PSA-UPF2
 
         locality: area1 # Name of the location where a set of AMF, SMF and UPFs are located
         t3591:
@@ -286,7 +439,6 @@ free5gc-smf:
           enable: true # true or false
           expireTime: 16s # default is 6 seconds
           maxRetryTimes: 3 # the max number of retransmission
-        ulcl: true
 
       ueRoutingInfo: |-
         UE1: # Group Name
@@ -294,11 +446,16 @@ free5gc-smf:
           - imsi-208930000000001 # Subscription Permanent Identifier of the UE
           topology: # Network topology for this group (Uplink: A->B, Downlink: B->A)
             - A: gNB1
-              B: I-UPF
-            - A: I-UPF
-              B: PSA-UPF
+              B: PSA-UPF1
           specificPath:
-            - dest: 10.0.2.170/32
-              path: [I-UPF]
-            - dest: 0.0.0.0/0
-              path: [I-UPF, PSA-UPF]
+            - dest: 10.0.2.105/32
+              path: [PSA-UPF1]
+        UE2: # Group Name
+          members:
+          - imsi-208930000000002 # Subscription Permanent Identifier of the UE
+          topology: # Network topology for this group (Uplink: A->B, Downlink: B->A)
+            - A: gNB1
+              B: PSA-UPF2
+          specificPath:
+            - dest: 10.0.2.107/32
+              path: [PSA-UPF2]
