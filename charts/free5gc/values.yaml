@@ -16,7 +16,7 @@
 
 global:
   name: free5gc
-  userPlaneArchitecture: single  # possible values are "single" and "ulcl"
+  userPlaneArchitecture: ulcl # possible values are "single" and "ulcl"
   nrf:
     service:
       name: nrf-nnrf
@@ -171,21 +171,46 @@ mongodb:
     nodePort: "30017"
 
 free5gc-upf:
-  upf:
-    name: upf
+  upfb:
+    name: upfb
+    # network paramters
     n3if:  # GTP-U
       ipAddress: 192.168.56.233
-    n6if:
+    n9if:  # GTP-U
+      ipAddress: 10.100.50.225
+    n4if:  # PFCP
+      ipAddress: 10.100.50.241
+    n6if:  # DN
       ipAddress: 10.0.2.101
     nodeSelector:
       role: edge
     configuration:
       dnnList: # The DNN list supported by UPF
         - dnn: internet # Data Network Name
-          cidr: 10.1.1.0/24 
-    
-  upfa:
-    name: upfa
+          cidr: 10.1.1.0/24 # Classless Inter-Domain Routing for assigned IPv4 pool of UE
+          # natifname: n6
+
+  upf1:
+    name: upf1
+    # network paramters
+    n9if:  # GTP-U
+      ipAddress: 10.100.50.226
+    n4if:  # PFCP
+      ipAddress: 10.100.50.242
+    n6if:  # DN
+      ipAddress: 10.0.2.102
+    nodeSelector:
+      role: core
+    configuration:
+      dnnList: # The DNN list supported by UPF
+        - dnn: internet # Data Network Name
+          cidr: 10.1.1.0/24 # Classless Inter-Domain Routing for assigned IPv4 pool of UE
+          # natifname: n6
+  upf2:
+    replicaCount: 0
+
+  upfba:
+    name: upfba
     replicaCount: 1
     image:
       name: free5gc/upf
@@ -202,10 +227,79 @@ free5gc-upf:
     # network paramters
     n3if:  # GTP-U
       ipAddress: 192.168.56.234
+    n9if:  # GTP-U
+      ipAddress: 10.100.50.227
     n4if:  # PFCP
-      ipAddress: 10.100.50.242
+      ipAddress: 10.100.50.243
     n6if:  # DN
-      ipAddress: 10.0.2.102
+      ipAddress: 10.0.2.103
+
+    podAnnotations: {}
+      # additional annotations
+    imagePullSecrets: []
+    podSecurityContext: {}
+    securityContext:
+      capabilities:
+        add: ["NET_ADMIN"]
+    resources:
+      requests:
+        cpu: 500m
+        memory: 512Mi
+    readinessProbe:
+      initialDelaySeconds: 0
+      periodSeconds: 1
+      timeoutSeconds: 1
+      failureThreshold:  40
+      successThreshold: 1
+    livenessProbe:
+      initialDelaySeconds: 120
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 3
+      successThreshold: 1
+    nodeSelector: 
+      role: edge
+    tolerations: []
+    affinity: {}
+    autoscaling:
+      enabled: false
+      minReplicas: 1
+      maxReplicas: 100
+      targetCPUUtilizationPercentage: 80
+      # targetMemoryUtilizationPercentage: 80
+    configuration:
+      dnnList: # The DNN list supported by UPF
+        - dnn: internet2 # Data Network Name
+          cidr: 10.1.2.0/24 # Classless Inter-Domain Routing for assigned IPv4 pool of UE
+          # natifname: n6    
+      logger: # log output setting
+        enable: true # true or false
+        level: info # how detailed to output, value: trace, debug, info, warn, error, fatal, panic
+        reportCaller: false # enable the caller report or not, value: true or false
+
+  upf1a:
+    name: upf1a
+    replicaCount: 1
+    image:
+      name: free5gc/upf
+      tag: v3.4.5
+      pullPolicy: Always
+    configmap:
+      wrapperAdditionalCommands: ""
+      # wrapperAdditionalCommands: |
+      #   echo "123" > /tmp/123
+    volume:
+      mount: /free5gc/config/
+      tlsmount: /free5gc/config/TLS
+
+    # network paramters
+    n9if:  # GTP-U
+      ipAddress: 10.100.50.228
+    n4if:  # PFCP
+      ipAddress: 10.100.50.245
+    n6if:  # DN
+      ipAddress: 10.0.2.104
+
     podAnnotations: {}
       # additional annotations
     imagePullSecrets: []
@@ -230,7 +324,7 @@ free5gc-upf:
       failureThreshold: 3
       successThreshold: 1
     nodeSelector:
-      role: edge
+      role: core
     tolerations: []
     affinity: {}
     autoscaling:
@@ -243,6 +337,8 @@ free5gc-upf:
       dnnList: # The DNN list supported by UPF
         - dnn: internet2 # Data Network Name
           cidr: 10.1.2.0/24 # Classless Inter-Domain Routing for assigned IPv4 pool of UE
+          # natifname: n6
+
       logger: # log output setting
         enable: true # true or false
         level: info # how detailed to output, value: trace, debug, info, warn, error, fatal, panic
@@ -390,9 +486,32 @@ free5gc-smf:
             gNB1: # the name of the node
               type: AN # the type of the node (AN or UPF)
 
-            PSA-UPF1:
+            I-UPF1:
               type: UPF
               nodeID: 10.100.50.241 # PFCP address
+              sNssaiUpfInfos:
+                - sNssai:
+                    sst: 1
+                    sd: 010203
+                  dnnUpfInfoList:
+                    - dnn: internet
+                      dnaiList:
+                        - mec
+              interfaces:
+                - interfaceType: N3
+                  endpoints:
+                    - 192.168.56.233
+                  networkInstances: 
+                    - internet
+                - interfaceType: N9
+                  endpoints:
+                    - 10.100.50.225
+                  networkInstances: 
+                    - internet
+
+            PSA-UPF1:
+              type: UPF
+              nodeID: 10.100.50.242 # PFCP address
               sNssaiUpfInfos:
                 - sNssai:
                     sst: 1
@@ -402,15 +521,38 @@ free5gc-smf:
                       pools:
                       - cidr: 10.1.1.0/24
               interfaces:
-                - interfaceType: N3
+                - interfaceType: N9
                   endpoints:
-                    - 192.168.56.233
+                    - 10.100.50.226 # AnchorUPF1 N9 address
                   networkInstances: 
                     - internet
 
+            I-UPF2:
+              type: UPF
+              nodeID: 10.100.50.243 # PFCP address
+              sNssaiUpfInfos:
+                - sNssai:
+                    sst: 1
+                    sd: 112233
+                  dnnUpfInfoList:
+                    - dnn: internet2
+                      dnaiList:
+                        - mec2
+              interfaces:
+                - interfaceType: N3
+                  endpoints:
+                    - 192.168.56.234
+                  networkInstances: 
+                    - internet2
+                - interfaceType: N9
+                  endpoints:
+                    - 10.100.50.227
+                  networkInstances: 
+                    - internet2
+
             PSA-UPF2:
               type: UPF
-              nodeID: 10.100.50.242 # PFCP address
+              nodeID: 10.100.50.245 # PFCP address
               sNssaiUpfInfos:
                 - sNssai:
                     sst: 1
@@ -420,15 +562,19 @@ free5gc-smf:
                       pools:
                       - cidr: 10.1.2.0/24
               interfaces:
-                - interfaceType: N3
+                - interfaceType: N9
                   endpoints:
-                    - 192.168.56.234  #[Kash] PSA-UPF2 N3 address
-                  networkInstances: 
+                    - 10.100.50.228
+                  networkInstances: # AnchorUPF2 N9 address
                     - internet2
           links:
             - A: gNB1
-              B: PSA-UPF1
+              B: I-UPF1
             - A: gNB1
+              B: I-UPF2
+            - A: I-UPF1
+              B: PSA-UPF1
+            - A: I-UPF2
               B: PSA-UPF2
 
         locality: area1 # Name of the location where a set of AMF, SMF and UPFs are located
@@ -441,23 +587,27 @@ free5gc-smf:
           enable: true # true or false
           expireTime: 16s # default is 6 seconds
           maxRetryTimes: 3 # the max number of retransmission
-
+        ulcl: true 
       ueRoutingInfo: |-
         UE1: # Group Name
           members:
           - imsi-208930000000001 # Subscription Permanent Identifier of the UE
           topology: # Network topology for this group (Uplink: A->B, Downlink: B->A)
             - A: gNB1
+              B: I-UPF1
+            - A: I-UPF1
               B: PSA-UPF1
           specificPath:
             - dest: 10.0.2.105/32
-              path: [PSA-UPF1]
+              path: [I-UPF1, PSA-UPF1]
         UE2: # Group Name
           members:
           - imsi-208930000000002 # Subscription Permanent Identifier of the UE
           topology: # Network topology for this group (Uplink: A->B, Downlink: B->A)
             - A: gNB1
+              B: I-UPF2
+            - A: I-UPF2
               B: PSA-UPF2
           specificPath:
             - dest: 10.0.2.107/32
-              path: [PSA-UPF2]
+              path: [I-UPF2, PSA-UPF2]

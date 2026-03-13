@@ -74,17 +74,6 @@ UPF Pod Annotations
 {{- end }}
 
 {{/*
-UPFa Pod Annotations
-*/}}
-{{- define "free5gc-upf.upfaAnnotations" -}}
-{{- with .Values.upfa }}
-{{- if .podAnnotations }}
-{{- toYaml .podAnnotations }}
-{{- end }}
-{{- end }}
-{{- end }}
-
-{{/*
 UPFb Pod Annotations
 */}}
 {{- define "free5gc-upf.upfbAnnotations" -}}
@@ -96,10 +85,32 @@ UPFb Pod Annotations
 {{- end }}
 
 {{/*
+UPFb Pod Annotations
+*/}}
+{{- define "free5gc-upf.upfbaAnnotations" -}}
+{{- with .Values.upfba }}
+{{- if .podAnnotations }}
+{{- toYaml .podAnnotations }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
 UPF1 Pod Annotations
 */}}
 {{- define "free5gc-upf.upf1Annotations" -}}
 {{- with .Values.upf1 }}
+{{- if .podAnnotations }}
+{{- toYaml .podAnnotations }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+UPF1 Pod Annotations
+*/}}
+{{- define "free5gc-upf.upf1aAnnotations" -}}
+{{- with .Values.upf1a }}
 {{- if .podAnnotations }}
 {{- toYaml .podAnnotations }}
 {{- end }}
