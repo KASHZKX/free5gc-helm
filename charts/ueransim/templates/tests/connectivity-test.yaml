@@ -10,7 +10,6 @@
 # Author: Abderaouf KHICHANE, Ilhem FAJJARI, Ayoub BOUSSELMI, Michal CHABIERA
 # Software description: An open-source project providing Helm charts to deploy 5G components (Core + RAN) on top of Kubernetes
 #
-{{- if .Values.ue.enabled }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -47,6 +46,7 @@ roleRef:
   name: {{ include "ueransim.fullname" . }}-test-connection
   apiGroup: rbac.authorization.k8s.io
 ---
+{{- if .Values.ue.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -102,5 +102,64 @@ spec:
         configMap:
           defaultMode: 0755
           name: {{ .Values.ue.test.connectivity.configmap.name }}
+      restartPolicy: Never
+{{- end }}
+---
+{{- if .Values.ue1.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.ue1.test.connectivity.configmap.name }}
+  annotations:
+    "helm.sh/hook": test
+data:
+  script-connectivity-test.sh: |
+    #!/bin/bash
+    echo "Get ue1 pod name"
+    export pod_name=$(kubectl get pods --namespace {{ $.Release.Namespace }} -l "component={{ .Values.ue1.name }}" -o jsonpath="{.items[0].metadata.name}")
+    echo "${pod_name}"
+    echo "***********************************************************************"
+    echo ""
+
+    echo "Get ip address table for ${pod_name}"
+    ip_address="$(kubectl -n {{ $.Release.Namespace }} exec -i ${pod_name} -- bash -c 'ip address')"
+    echo "${ip_address}"
+    tun_interface="$(echo "$ip_address" | awk '$1 ~ /^[0-9].*/ && $2 ~/^uesimtun0/ {print}')"
+    if [ -z "$tun_interface" ] ; then
+      echo ""
+      echo "uesimtun0 interface not found"
+      exit 1
+    fi
+    echo "***********************************************************************"
+    echo ""
+
+    echo "Test connectivity"
+    kubectl -n {{ $.Release.Namespace }} exec -i ${pod_name} -- curl --interface uesimtun0 www.google.com
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "ueransim.fullname" . }}-test-connection-ue1"
+  labels:
+    {{- include "ueransim.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+      serviceAccountName: {{ include "ueransim.fullname" . }}-test-connection
+      containers:
+      - name: ue1-test-conncection
+        image: {{ .Values.ue1.test.connectivity.image }}
+        imagePullPolicy: IfNotPresent
+        command: ["bin/sh"]
+        args: ["/scripts/script-connectivity-test.sh"]
+        volumeMounts:
+        - name: {{ .Values.ue1.test.connectivity.volume.name }}
+          mountPath: {{ .Values.ue1.test.connectivity.volume.mount }}
+          readOnly: true
+      volumes:
+      - name: {{ .Values.ue1.test.connectivity.volume.name }}
+        configMap:
+          defaultMode: 0755
+          name: {{ .Values.ue1.test.connectivity.configmap.name }}
       restartPolicy: Never
 {{- end }}

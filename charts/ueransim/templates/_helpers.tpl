@@ -84,4 +84,15 @@ UE Pod Annotations
 {{- end }}
 {{- end }}
 
+{{/*
+UE Pod Annotations
+*/}}
+{{- define "ueransim.ue1Annotations" -}}
+{{- with .Values.ue }}
+{{- if .podAnnotations }}
+{{- toYaml .podAnnotations }}
+{{- end }}
+{{- end }}
+{{- end }}
+
 
